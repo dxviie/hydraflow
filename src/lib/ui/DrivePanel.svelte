@@ -6,6 +6,7 @@
   import type { ParamDef } from "../hydra/catalog";
   import { EDITOR, type EditorContext } from "./context";
   import NumberField from "./NumberField.svelte";
+  import Steps from "./Steps.svelte";
 
   interface Props {
     def: ParamDef;
@@ -14,8 +15,6 @@
   }
 
   let { def, param, onchange }: Props = $props();
-
-  const MAX_STEPS = 8;
 
   // As many bands as the patch cuts the sound into
   const editor = getContext<EditorContext>(EDITOR);
@@ -69,33 +68,14 @@
   {#if !drive}
     <span class="hint">// pick what moves {def.name}</span>
   {:else if drive.mode === "seq"}
-    <div class="line steps">
-      {#each drive.values as step, index (index)}
-        <NumberField
-          label="{def.name} step {index + 1}"
-          value={step}
-          min={def.min}
-          max={def.max}
-          step={def.step}
-          onchange={(value) => set({ ...drive, values: drive.values.with(index, value) })}
-        />
-      {/each}
-      {#if drive.values.length > 1}
-        <button
-          class="square"
-          aria-label="Remove the last step"
-          onclick={() => set({ ...drive, values: drive.values.slice(0, -1) })}>−</button
-        >
-      {/if}
-      {#if drive.values.length < MAX_STEPS}
-        <button
-          class="square dashed"
-          aria-label="Add a step"
-          onclick={() => set({ ...drive, values: [...drive.values, drive.values.at(-1) ?? 0] })}
-          >+</button
-        >
-      {/if}
-    </div>
+    <Steps
+      values={drive.values}
+      label={def.name}
+      min={def.min}
+      max={def.max}
+      step={def.step}
+      onchange={(values) => set({ ...drive, values })}
+    />
     <div class="line">
       <span class="label">fast</span>
       <NumberField
@@ -179,11 +159,6 @@
     gap: 6px;
   }
 
-  .steps {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
   .tabs button {
     height: 20px;
     padding: 0 5px;
@@ -207,18 +182,6 @@
 
   .tabs .label {
     margin-right: 4px;
-  }
-
-  .square {
-    width: 24px;
-    height: 24px;
-    border: 1px solid var(--violet-edge);
-    background: #000;
-  }
-
-  .dashed {
-    border: 1px dashed rgba(243, 243, 239, 0.5);
-    background: none;
   }
 
   .toggle {

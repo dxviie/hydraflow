@@ -30,6 +30,8 @@
   --select-fill: rgba(144, 0, 255, 0.3);
   --run: #0cf590;
   --num: #c3a2ff;
+  /* A picture: what texture sockets are, in and out */
+  --tex: #ffc861;
   --violet-line: rgba(195, 162, 255, 0.24);
   --violet-edge: rgba(195, 162, 255, 0.4);
 
@@ -98,8 +100,8 @@ button {
   --xy-edge-stroke-selected: var(--num);
   --xy-connectionline-stroke: var(--run);
   --xy-connectionline-stroke-width: 1.5;
-  --xy-handle-background-color: var(--text);
-  --xy-handle-border-color: var(--text);
+  --xy-handle-background-color: var(--tex);
+  --xy-handle-border-color: var(--tex);
   --xy-selection-background-color: rgba(144, 0, 255, 0.14);
   --xy-selection-border: 1px solid var(--select);
   --xy-attribution-background-color: var(--box);
@@ -116,13 +118,18 @@ button {
   stroke-width: 2.5;
 }
 
-/* Square sockets, with more to grab than to see */
+/* Square amber sockets carry a picture, with more to grab than to see */
 .svelte-flow__handle {
+  --socket: var(--tex);
   width: 8px;
   height: 8px;
   min-width: 0;
   min-height: 0;
   border-radius: 0;
+  transition:
+    opacity 120ms,
+    width 120ms,
+    height 120ms;
 }
 
 .svelte-flow__handle::after {
@@ -133,6 +140,7 @@ button {
 
 /* A number travels on a dashed violet wire, between round sockets */
 .svelte-flow__handle.value {
+  --socket: var(--num);
   border-radius: 50%;
   background: var(--num);
   border-color: var(--num);
@@ -149,10 +157,39 @@ button {
   stroke-dasharray: none;
 }
 
+/* While a wire is drawn, the sockets that would take it stand out and the rest step back */
+.svelte-flow__handle.fits {
+  width: 12px;
+  height: 12px;
+  box-shadow:
+    0 0 0 2px #000,
+    0 0 0 3px var(--socket);
+  animation: offer 1.2s ease-in-out infinite;
+}
+
+.svelte-flow__handle.unfit {
+  opacity: 0.25;
+}
+
+@keyframes offer {
+  50% {
+    box-shadow:
+      0 0 0 2px #000,
+      0 0 0 6px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svelte-flow__handle.fits {
+    animation: none;
+  }
+}
+
 .svelte-flow__handle.connectingto,
 .svelte-flow__handle.valid {
   background: var(--run);
   border-color: var(--run);
+  --socket: var(--run);
 }
 
 /* Above the status line; the attribution stays, left of the zoom buttons */

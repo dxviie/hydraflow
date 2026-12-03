@@ -17,6 +17,8 @@ export interface EditorContext {
   attach: (nodeId: string, file: File) => void;
   /** What a control node is called, in code and on what it is wired into: `lfo`, `lfo2` */
   controlName: (nodeId: string) => string | undefined;
+  /** Could a wire go from one node into this input of another: does it fit, and close no loop? */
+  canConnect: (source: string, target: string, input: string) => boolean;
   /** How the patch reads the sound: how many bands there are to listen to */
   readonly audio: AudioSettings;
   /** Where listening stands: asking for the microphone, listening, turned away… */

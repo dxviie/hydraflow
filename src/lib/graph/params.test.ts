@@ -7,6 +7,7 @@ import {
   controlDrive,
   defaultDrive,
   driveCode,
+  driveRange,
   type Env,
   evalDrive,
   evalParam,
@@ -102,7 +103,33 @@ describe("controlDrive", () => {
     expect(driveCode(controlDrive("audio", node))).toBe("() => 0.2 + 0.7 * a.fft[1]");
   });
 
+  test("a seq node plays its steps, at its speed, stepping or gliding as it is set", () => {
+    const node = {
+      id: "s",
+      fn: "seq",
+      option: 1,
+      values: [20, 40, 80],
+      params: settings({ fast: 0.5 }),
+    };
+    const drive = controlDrive("seq", node);
+    expect(drive).toEqual({ mode: "seq", values: [20, 40, 80], fast: 0.5, smooth: true });
+    expect(driveCode(drive)).toBe("[20, 40, 80].fast(0.5).smooth()");
+    for (const time of TIMES) {
+      expect(evalDrive(drive, env(time))).toBeCloseTo(
+        run(driveCode(drive), time, [], { x: 0, y: 0 }),
+        2,
+      );
+    }
+    expect(controlDrive("seq", { ...node, option: 0 })).toMatchObject({ smooth: false });
+  });
+
   test("a node with nothing set yet still gives a number", () => {
+    expect(controlDrive("seq", { id: "s", fn: "seq", params: {} })).toEqual({
+      mode: "seq",
+      values: [0, 0.5, 1],
+      fast: 1,
+      smooth: false,
+    });
     expect(controlDrive("lfo", { id: "l", fn: "lfo", params: {} })).toEqual({
       mode: "lfo",
       wave: "sine",
@@ -122,6 +149,19 @@ describe("defaultDrive", () => {
       smooth: false,
     });
     expect(defaultDrive("lfo", 10, -6.28, 6.28)).toMatchObject({ min: -6.28, max: 10 });
+  });
+});
+
+describe("driveRange", () => {
+  test("a trace of a sequence spans its lowest and highest step", () => {
+    expect(driveRange({ mode: "seq", values: [4, -2, 9], fast: 1, smooth: false })).toEqual({
+      min: -2,
+      max: 9,
+    });
+    expect(driveRange({ mode: "lfo", wave: "saw", rate: 1, min: 3, max: 5 })).toEqual({
+      min: 3,
+      max: 5,
+    });
   });
 });
 

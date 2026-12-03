@@ -33,6 +33,7 @@
   --select-fill: rgba(144, 0, 255, 0.3);
   --run: #0cf590;
   --num: #c3a2ff;
+  --tex: #ffc861;
   --violet-mute: #8f72c9;
   --violet-faint: #4b3d66;
   --violet-line: rgba(195, 162, 255, 0.24);
@@ -619,9 +620,11 @@ kbd {
   background: var(--text);
 }
 
+/* The hero's nodes are real ones: a picture goes through their sockets, amber as in the editor */
 .pnode .sock {
   top: 50%;
   translate: 0 -50%;
+  background: var(--tex);
 }
 
 .pnode .sock-in {

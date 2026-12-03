@@ -6,7 +6,7 @@
 import { getDef, type NodeDef } from "../hydra/catalog";
 import { AUDIO_DEFAULTS, type AudioSettings, MAX_AUDIO_BINS, sameAudio, tidyAudio } from "./audio";
 import { connect, wouldCycle } from "./edit";
-import { WAVES } from "./params";
+import { MAX_STEPS, SEQ_START, WAVES } from "./params";
 import {
   type Drive,
   type InputName,
@@ -15,6 +15,7 @@ import {
   type ParamState,
   type PatchEdge,
   type PatchNode,
+  paramInput,
   type Shown,
 } from "./types";
 
@@ -40,7 +41,6 @@ export interface SavedPatch {
 }
 
 const MAX_NODES = 500;
-const MAX_STEPS = 32;
 const MAX_NAME = 200;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -49,14 +49,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
+/** The steps of a sequence: numbers, at least one, not too many */
+function parseSteps(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const values = raw.filter(isNumber).slice(0, MAX_STEPS);
+  return values.length > 0 ? values : undefined;
+}
+
 function parseDrive(raw: unknown): Drive | undefined {
   if (!isRecord(raw)) return undefined;
   const { min, max } = raw;
   switch (raw.mode) {
     case "seq": {
-      if (!Array.isArray(raw.values) || !isNumber(raw.fast)) return undefined;
-      const values = raw.values.filter(isNumber).slice(0, MAX_STEPS);
-      if (values.length === 0) return undefined;
+      const values = parseSteps(raw.values);
+      if (!values || !isNumber(raw.fast)) return undefined;
       return { mode: "seq", values, fast: raw.fast, smooth: raw.smooth === true };
     }
     case "lfo": {
@@ -124,6 +130,7 @@ function parseNode(raw: unknown): SavedNode | undefined {
     const media = parseMedia(raw.media);
     if (media) node.media = media;
   }
+  if (def.control === "seq") node.values = parseSteps(raw.values) ?? [...SEQ_START];
   if (raw.collapsed === true) node.collapsed = true;
   if (raw.preview === true) node.preview = true;
   if (raw.more === true) node.more = true;
@@ -191,6 +198,13 @@ export function fits(from: NodeDef, to: NodeDef, input: string): input is InputN
   }
   if (from.control || (input !== "in" && input !== "by")) return false;
   return to.inputs >= (input === "in" ? 1 : 2);
+}
+
+/** Every input a node has, by name: its textures, then its parameters if it takes numbers */
+export function inputsOf(def: NodeDef): InputName[] {
+  const textures: InputName[] = def.inputs === 2 ? ["in", "by"] : def.inputs === 1 ? ["in"] : [];
+  const params = def.control ? [] : def.params.map((param) => paramInput(param.name));
+  return [...textures, ...params];
 }
 
 /** A saved patch from parsed JSON, or nothing if it isn't one */

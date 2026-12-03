@@ -17,6 +17,11 @@ export interface Env {
 export const WAVES: Wave[] = ["sine", "saw", "square", "tri"];
 export const DRIVE_MODES: DriveMode[] = ["seq", "lfo", "audio", "mouse"];
 
+/** What a `seq` node plays before it has been told anything */
+export const SEQ_START: readonly number[] = [0, 0.5, 1];
+/** As many steps as a sequence can have */
+export const MAX_STEPS = 32;
+
 const TAU = Math.PI * 2;
 
 const modulo = (n: number, d: number) => ((n % d) + d) % d;
@@ -68,11 +73,22 @@ export function controlDrive(
   node: PatchNode,
 ): Extract<Drive, { mode: ControlKind }> {
   const setting = (name: string, fallback: number) => node.params[name]?.value ?? fallback;
+  if (kind === "seq") {
+    const values = node.values?.length ? node.values : [...SEQ_START];
+    return { mode: "seq", values, fast: setting("fast", 1), smooth: node.option === 1 };
+  }
   const min = setting("min", 0);
   const max = setting("max", 1);
   if (kind === "audio") return { mode: "audio", bin: node.option ?? 0, min, max };
   const wave = WAVES[node.option ?? 0] ?? "sine";
   return { mode: "lfo", wave, rate: setting("rate", 0.2), min, max };
+}
+
+/** The lowest and highest a drive can give: what a trace of it is drawn between */
+export function driveRange(drive: Drive): { min: number; max: number } {
+  if (drive.mode !== "seq") return { min: drive.min, max: drive.max };
+  if (drive.values.length === 0) return { min: 0, max: 1 };
+  return { min: Math.min(...drive.values), max: Math.max(...drive.values) };
 }
 
 export function evalParam(param: ParamState, env: Env): number {
@@ -151,7 +167,7 @@ export function defaultDrive(mode: DriveMode, value: number, min: number, max: n
   const high = Math.max(max, value);
   switch (mode) {
     case "seq":
-      return { mode, values: [value, (low + high) / 2, high].map(tidy), fast: 1, smooth: false };
+      return { mode, values: startSteps(value, min, max), fast: 1, smooth: false };
     case "lfo":
       return { mode, wave: "sine", rate: 0.2, min: low, max: high };
     case "audio":
@@ -159,6 +175,13 @@ export function defaultDrive(mode: DriveMode, value: number, min: number, max: n
     case "mouse":
       return { mode, axis: "x", min: low, max: high };
   }
+}
+
+/** Three steps to start a sequence from: the row's value, halfway up its range, the top */
+export function startSteps(value: number, min: number, max: number): number[] {
+  const low = Math.min(min, value);
+  const high = Math.max(max, value);
+  return [value, (low + high) / 2, high].map(tidy);
 }
 
 function tidy(value: number): number {

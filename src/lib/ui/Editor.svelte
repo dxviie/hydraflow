@@ -32,6 +32,7 @@
     wouldCycle,
   } from "../graph/edit";
   import { History } from "../graph/history";
+  import { SEQ_START, startSteps } from "../graph/params";
   import { fits, parsePatch, type SavedPatch, starterPatch, withinBands } from "../graph/storage";
   import {
     type InputName,
@@ -185,6 +186,8 @@
     crowded: (nodeId) => crowded.has(nodeId),
     attach,
     controlName: (nodeId) => controlNames.get(nodeId),
+    canConnect: (source, target, input) =>
+      isValidConnection({ source, target, targetHandle: input, sourceHandle: "out" }),
     get audio() {
       return audio;
     },
@@ -320,17 +323,25 @@
   /**
    * A control wired in for the first time takes on the range of the parameter
    * it drives, so that plugging it in shows at once: an lfo sweeps all of it,
-   * sound pushes up from where the parameter stands.
+   * sound pushes up from where the parameter stands, a sequence steps up from it.
    */
   function tuned(control: FlowNode, target: FlowNode | undefined, input: string): FlowNode {
     const kind = getDef(control.data.fn)?.control;
     const name = inputParam(input);
     const param = target && getDef(target.data.fn)?.params.find((known) => known.name === name);
     if (!kind || !target || !param) return control;
+    if (edges.some((edge) => edge.source === control.id)) return control;
+    const current = target.data.params[param.name]?.value ?? param.default;
+    if (kind === "seq") {
+      // A sequence steps from where the parameter stands to the top of its range
+      const { values } = control.data;
+      if (values && values.join() !== SEQ_START.join()) return control;
+      const steps = startSteps(current, param.min, param.max);
+      return { ...control, data: { ...control.data, values: steps } };
+    }
     const { min, max } = control.data.params;
     const untouched = (min?.value ?? 0) === 0 && (max?.value ?? 1) === 1;
-    if (!untouched || edges.some((edge) => edge.source === control.id)) return control;
-    const current = target.data.params[param.name]?.value ?? param.default;
+    if (!untouched) return control;
     const from = kind === "audio" ? current : Math.min(param.min, current);
     const to = Math.max(param.max, current);
     const params = { ...control.data.params, min: { value: from }, max: { value: to } };

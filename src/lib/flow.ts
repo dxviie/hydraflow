@@ -5,6 +5,7 @@
 import type { Edge, Node } from "@xyflow/svelte";
 
 import { AUDIO_DEFAULTS, type AudioSettings, sameAudio } from "./graph/audio";
+import { SEQ_START } from "./graph/params";
 import type { SavedNode, SavedPatch } from "./graph/storage";
 import {
   type InputName,
@@ -22,6 +23,7 @@ export interface HydraNodeData extends Record<string, unknown> {
   params: Record<string, ParamState>;
   option?: number;
   media?: MediaRef;
+  values?: number[];
   collapsed?: boolean;
   preview?: boolean;
   more?: boolean;
@@ -41,6 +43,7 @@ export function newId(): string {
 export function newNode(def: NodeDef, position: { x: number; y: number }): FlowNode {
   const data: HydraNodeData = { fn: def.type, params: defaultParams(def) };
   if (def.options) data.option = 0;
+  if (def.control === "seq") data.values = [...SEQ_START];
   return { id: newId(), type: "hydra", position, data };
 }
 
@@ -75,6 +78,7 @@ export function toPatch(nodes: FlowNode[], edges: FlowEdge[]): Patch {
       params: data.params,
       option: data.option,
       media: data.media,
+      values: data.values,
     })),
     edges: edges.map(toPatchEdge),
   };
@@ -103,6 +107,7 @@ export function toSaved(
     };
     if (data.option !== undefined) node.option = data.option;
     if (data.media) node.media = data.media;
+    if (data.values) node.values = data.values;
     if (data.collapsed) node.collapsed = true;
     if (data.preview) node.preview = true;
     if (data.more) node.more = true;
