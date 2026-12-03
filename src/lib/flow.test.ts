@@ -33,6 +33,24 @@ describe("a patch in Svelte Flow", () => {
     expect(JSON.stringify(save(JSON.parse(text)))).toBe(text);
   });
 
+  test("saves a sequence's steps back as they were", () => {
+    const patch = starterPatch();
+    patch.nodes.push({
+      id: "steps",
+      fn: "seq",
+      x: 0,
+      y: 300,
+      option: 1,
+      values: [2, 4, 8],
+      params: { fast: { value: 0.5 } },
+    });
+    patch.edges.push({ source: "steps", target: "kaleid", input: "p:nSides" });
+    const saved = save(patch);
+    expect(saved).toEqual(patch);
+    const text = JSON.stringify(saved);
+    expect(JSON.stringify(save(JSON.parse(text)))).toBe(text);
+  });
+
   test("saves back how the sound is read and that all outputs show, as it was loaded", () => {
     const patch = starterPatch();
     patch.shown = "all";
@@ -80,5 +98,6 @@ describe("a patch in Svelte Flow", () => {
       params: { frequency: { value: 60 }, sync: { value: 0.1 }, offset: { value: 0 } },
     });
     expect(newNode(getDef("out") as NodeDef, { x: 0, y: 0 }).data.option).toBe(0);
+    expect(newNode(getDef("seq") as NodeDef, { x: 0, y: 0 }).data.values).toEqual([0, 0.5, 1]);
   });
 });

@@ -38,7 +38,7 @@ export interface NodeDef {
   params: ParamDef[];
   /** How many parameters show at rest, before "+ n more" */
   primary: number;
-  /** Buffers, devices, waves or bands to pick from (`out`, `src`, `cam`, `lfo`, `audio`) */
+  /** Buffers, devices, waves, bands or easing to pick from: `out`, `src`, `cam`, `lfo`, `seq`… */
   options?: string[];
   /** It brings something in from outside, on one of hydra's inputs (s0 to s3) */
   source?: SourceKind;
@@ -312,6 +312,18 @@ const SPECIAL: NodeDef[] = [
     options: WAVES,
     control: "lfo",
     doc: "a number that swings by itself",
+  },
+  {
+    type: "seq",
+    category: "control",
+    inputs: 0,
+    hasOutput: true,
+    params: [{ name: "fast", default: 1, min: 0, max: 8, step: 0.05 }],
+    primary: 1,
+    // hydra's `.smooth()`: from one step to the next at once, or gliding
+    options: ["step", "smooth"],
+    control: "seq",
+    doc: "a number that steps through a list, in time",
   },
   {
     type: "audio",

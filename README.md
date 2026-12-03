@@ -33,11 +33,15 @@ the browser and keeps your patch in the browser's storage.
   to type a number, also one outside the row's range.
 - **`~` makes a number move**: a sequence, an LFO, an audio band or the mouse, right on the row.
   The microphone is only asked for once something listens to it.
-- **Control nodes** make a number instead of a picture: `lfo` and `audio`. Drag from a control's
-  round socket to a parameter's, or drag out of a parameter's socket and pick one. One control can
-  feed several parameters, and plugged in for the first time it takes on the range of what it
-  drives. The node draws its number as a moving trace and, selected, shows the JavaScript it is,
-  to read or copy: `var lfo = () => 12.5 + 11.5 * Math.sin(time * 0.2 * 6.283)`.
+- **Control nodes** make a number instead of a picture: `lfo`, `seq` (a list of steps, stepping or
+  smooth, as fast as you set it) and `audio`. Drag from a control's round socket to a parameter's,
+  or drag out of a parameter's socket and pick one. One control can feed several parameters, and
+  plugged in for the first time it takes on the range of what it drives. The node draws its number
+  as a moving trace and, selected, shows the JavaScript it is, to read or copy:
+  `var lfo = () => 12.5 + 11.5 * Math.sin(time * 0.2 * 6.283)`, `var seq = [10, 20, 40].fast(2)`.
+- **Sockets say what they carry.** A picture goes through square amber sockets, a number through
+  round violet ones. While you draw a wire, every socket it could go into lights up and the nodes
+  with nowhere for it step back.
 - **Audio settings**, under `audio` in the top bar. Choose the input the patch listens to: the
   system default, or any other your browser offers; it is remembered in this browser and found
   again by its name. Set how the sound is read with hydra's own four settings: `bins` (up to 8),

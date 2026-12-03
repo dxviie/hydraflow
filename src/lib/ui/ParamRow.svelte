@@ -15,12 +15,14 @@
     active: boolean;
     /** The control wired into this parameter, by name: its number wins while it is plugged in */
     wired?: string;
+    /** While a wire is drawn: `fits` if its socket would take it, `unfit` if not */
+    offer?: "fits" | "unfit" | "";
     /** A setting of a control node: a plain number, with no socket and nothing to drive it */
     plain?: boolean;
     onchange: (param: ParamState) => void;
   }
 
-  let { def, param, active, wired, plain = false, onchange }: Props = $props();
+  let { def, param, active, wired, offer = "", plain = false, onchange }: Props = $props();
 
   let open = $state(false);
   let editing = $state(false);
@@ -134,7 +136,13 @@
     >
   {/if}
   {#if !plain}
-    <Handle type="target" position={Position.Left} id={paramInput(def.name)} class="value" />
+    <Handle
+      type="target"
+      position={Position.Left}
+      id={paramInput(def.name)}
+      class="value {offer}"
+      title="a number goes in here: {def.name}"
+    />
   {/if}
 </div>
 {#if open && !wired}
@@ -165,8 +173,17 @@
   .row.wired :global(.svelte-flow__handle.value),
   .row:hover :global(.svelte-flow__handle.value),
   :global(.node.selected) .row :global(.svelte-flow__handle.value),
-  :global(.node.offering) .row :global(.svelte-flow__handle.value) {
+  .row :global(.svelte-flow__handle.value.fits) {
     opacity: 1;
+  }
+
+  /* While a wire it can't take is drawn, only a wired socket stays, faintly */
+  :global(.node) .row :global(.svelte-flow__handle.value.unfit) {
+    opacity: 0;
+  }
+
+  :global(.node) .row.wired :global(.svelte-flow__handle.value.unfit) {
+    opacity: 0.3;
   }
 
   .fill {

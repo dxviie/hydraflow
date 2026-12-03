@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
+import { getDef, type NodeDef } from "../hydra/catalog";
 import { AUDIO_DEFAULTS } from "./audio";
-import { parsePatch, starterPatch, withinBands } from "./storage";
+import { fits, inputsOf, parsePatch, starterPatch, withinBands } from "./storage";
 
 const reparse = (patch: unknown) => parsePatch(JSON.parse(JSON.stringify(patch)));
 
@@ -124,6 +125,27 @@ describe("parsePatch", () => {
     });
   });
 
+  test("keeps a sequence's steps: numbers only, a few dozen at most, and never none", () => {
+    const patch = reparse({
+      v: 1,
+      nodes: [
+        { id: "a", fn: "seq", values: [1, "2", 3, null, Number.NaN], option: 1 },
+        { id: "b", fn: "seq", values: Array.from({ length: 50 }, (_, step) => step) },
+        { id: "c", fn: "seq", values: [] },
+        { id: "d", fn: "seq" },
+        { id: "e", fn: "osc", values: [1, 2] },
+      ],
+    });
+    expect(patch?.nodes.map((node) => node.values)).toEqual([
+      [1, 3],
+      Array.from({ length: 32 }, (_, step) => step),
+      [0, 0.5, 1],
+      [0, 0.5, 1],
+      undefined,
+    ]);
+    expect(patch?.nodes[0]).toMatchObject({ option: 1, params: { fast: { value: 1 } } });
+  });
+
   test("keeps which output plays, or that all four do", () => {
     expect(reparse({ v: 1, nodes: [], shown: "all" })?.shown).toBe("all");
     expect(reparse({ v: 1, nodes: [], shown: 3 })?.shown).toBe(3);
@@ -212,5 +234,30 @@ describe("withinBands", () => {
     expect(fitted.params.frequency).toBe(listening.params.frequency);
     expect(listening.params.sync.drive.bin).toBe(5);
     expect(withinBands({ fn: "audio", params: {}, option: 3 }, 2).option).toBe(1);
+  });
+});
+
+describe("inputsOf", () => {
+  const def = (type: string) => getDef(type) as NodeDef;
+
+  test("names every socket a wire can go into, pictures first", () => {
+    expect(inputsOf(def("osc"))).toEqual(["p:frequency", "p:sync", "p:offset"]);
+    expect(inputsOf(def("modulate"))).toEqual(["in", "by", "p:amount"]);
+    expect(inputsOf(def("out"))).toEqual(["in"]);
+  });
+
+  test("a control takes nothing in: nothing drives the driver", () => {
+    expect(inputsOf(def("seq"))).toEqual([]);
+    expect(inputsOf(def("lfo"))).toEqual([]);
+  });
+
+  test("every socket it names fits something", () => {
+    const picture = def("osc");
+    const number = def("seq");
+    for (const type of ["modulate", "kaleid", "out", "noise"]) {
+      for (const input of inputsOf(def(type))) {
+        expect(fits(picture, def(type), input) || fits(number, def(type), input)).toBe(true);
+      }
+    }
   });
 });

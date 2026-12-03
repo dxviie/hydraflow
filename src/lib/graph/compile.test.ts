@@ -291,6 +291,28 @@ describe("controls", () => {
     );
   });
 
+  test("a sequence is one of hydra's arrays, under its own name", () => {
+    const stepping: Patch = {
+      nodes: [
+        { ...node("steps", "seq", { fast: 2 }, 0), values: [3, 6, 12] },
+        node("osc", "osc"),
+        node("k", "kaleid"),
+        node("o", "out"),
+      ],
+      edges: [
+        { source: "osc", target: "k", input: "in" },
+        { source: "k", target: "o", input: "in" },
+        { source: "steps", target: "k", input: "p:nSides" },
+        { source: "steps", target: "osc", input: "p:frequency" },
+      ],
+    };
+    expect(toCode(compile(stepping))).toBe(
+      ["var seq = [3, 6, 12].fast(2)", "", "osc(seq)", "  .kaleid(seq)", "  .out(o0)"].join("\n"),
+    );
+    const def = getDef("seq") as NonNullable<ReturnType<typeof getDef>>;
+    expect(nodeCode(stepping.nodes[0], def)).toBe("[3, 6, 12].fast(2)");
+  });
+
   test("are named in patch order, and know whether anything listens", () => {
     expect(compile(patch).controls.map(({ name, used }) => `${name}:${used}`)).toEqual([
       "lfo:true",

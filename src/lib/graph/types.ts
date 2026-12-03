@@ -37,10 +37,12 @@ export interface PatchNode {
   option?: number;
   /** The file an `image` or `video` node plays */
   media?: MediaRef;
+  /** The steps a `seq` node plays, in order */
+  values?: number[];
 }
 
 /** A node that makes a number instead of a picture, to wire into parameters */
-export type ControlKind = "lfo" | "audio";
+export type ControlKind = "lfo" | "audio" | "seq";
 
 /**
  * Where a wire goes into a node: the chain it continues (`in`), the texture

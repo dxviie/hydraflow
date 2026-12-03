@@ -13,7 +13,8 @@
 
   import type { FlowNode } from "../flow";
   import { controlCode, nodeCode, type WireNames } from "../graph/compile";
-  import { controlDrive } from "../graph/params";
+  import { controlDrive, driveRange, SEQ_START } from "../graph/params";
+  import { inputsOf } from "../graph/storage";
   import { inputParam, type ParamState, paramInput } from "../graph/types";
   import { audioNote } from "../hydra/audio";
   import { CATEGORIES, getDef, type ParamDef } from "../hydra/catalog";
@@ -22,6 +23,7 @@
   import ParamRow from "./ParamRow.svelte";
   import Scope from "./Scope.svelte";
   import SourceRows from "./SourceRows.svelte";
+  import Steps from "./Steps.svelte";
 
   let { id, data, selected = false }: NodeProps<FlowNode> = $props();
 
@@ -102,13 +104,34 @@
   });
   const settingDef = (param: ParamDef): ParamDef =>
     reach && (param.name === "min" || param.name === "max") ? { ...param, ...reach } : param;
+  // A sequence's steps, too: until it is wired, between 0 and 1
+  const stepRange = $derived(reach ?? { min: 0, max: 1, step: 0.01 });
+  const traced = $derived(control && driveRange(control.drive));
 
-  // While a number is being dragged out of a control, every parameter shows where it can go
+  /* ── While a wire is being drawn: which of this node's sockets would take it ── */
+
   const connection = useConnection();
-  const offering = $derived.by(() => {
-    const dragged = connection.current;
-    return dragged.inProgress && Boolean(getDef(String(dragged.fromNode.data.fn))?.control);
+  // Only what the wire is: it changes when another one is drawn, not as it moves
+  const drawing = $derived.by(() => {
+    const now = connection.current;
+    if (!now.inProgress) return "";
+    return JSON.stringify([now.fromHandle.type, now.fromNode.id, now.fromHandle.id ?? ""]);
   });
+  /** The sockets that would take it, or nothing while no wire is drawn or it starts here */
+  const offers = $derived.by((): Set<string> | undefined => {
+    if (!drawing || !def) return undefined;
+    const [type, from, handle] = JSON.parse(drawing) as [string, string, string];
+    if (from === id) return undefined;
+    const open = new Set<string>();
+    if (type === "source") {
+      for (const input of inputsOf(def)) if (editor.canConnect(from, id, input)) open.add(input);
+    } else if (def.hasOutput && editor.canConnect(id, from, handle)) {
+      open.add("out");
+    }
+    return open;
+  });
+  /** How a socket shows while a wire is drawn: `fits` stands out, `unfit` steps back */
+  const offer = (socket: string) => (offers ? (offers.has(socket) ? "fits" : "unfit") : "");
 
   let copied = $state(false);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -156,7 +179,7 @@
     class="node"
     class:selected
     class:collapsed
-    class:offering
+    class:unfit={offers?.size === 0}
     style:--category={category.color}
   >
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -190,7 +213,13 @@
         <div class="row by">
           <span class="label">by</span>
           <span class:open={!mixedNode.current}>{mixedNode.current?.data.fn ?? "nothing yet"}</span>
-          <Handle type="target" position={Position.Left} id="by" />
+          <Handle
+            type="target"
+            position={Position.Left}
+            id="by"
+            class={offer("by")}
+            title="a picture goes in here"
+          />
         </div>
       {/if}
 
@@ -209,12 +238,24 @@
         <SourceRows {id} {def} {data} />
       {/if}
 
+      {#if control?.drive.mode === "seq"}
+        <div class="steps">
+          <Steps
+            values={data.values ?? [...SEQ_START]}
+            label={control.name}
+            {...stepRange}
+            onchange={(values) => updateNodeData(id, { values })}
+          />
+        </div>
+      {/if}
+
       {#each shownParams as param (param.name)}
         <ParamRow
           def={control ? settingDef(param) : param}
           param={paramOf(param.name, param.default)}
           active={selected}
           wired={wires[param.name]?.name}
+          offer={offer(paramInput(param.name))}
           plain={control !== undefined}
           onchange={(next) => setParam(param.name, next)}
         />
@@ -239,11 +280,7 @@
       {/if}
 
       {#if control}
-        <Scope
-          read={() => editor.engine?.controlValue(id)}
-          min={control.drive.min}
-          max={control.drive.max}
-        />
+        <Scope read={() => editor.engine?.controlValue(id)} min={traced?.min ?? 0} max={traced?.max ?? 1} />
         {#if silent}
           <div class="doc silent" role="status">// {silent}</div>
         {/if}
@@ -265,16 +302,29 @@
         type="target"
         position={Position.Left}
         id="in"
-        class={def.inputs === 2 && collapsed ? "main paired" : "main"}
+        class="main {def.inputs === 2 && collapsed ? 'paired' : ''} {offer('in')}"
+        title="a picture goes in here"
       />
     {/if}
     {#if def.inputs === 2 && collapsed}
-      <Handle type="target" position={Position.Left} id="by" class="folded" />
+      <Handle
+        type="target"
+        position={Position.Left}
+        id="by"
+        class="folded {offer('by')}"
+        title="a picture goes in here"
+      />
     {/if}
     {#if collapsed}
       <!-- Folded, the wires into its parameters still need somewhere to end -->
       {#each Object.keys(wires) as param (param)}
-        <Handle type="target" position={Position.Left} id={paramInput(param)} class="folded value" />
+        <Handle
+          type="target"
+          position={Position.Left}
+          id={paramInput(param)}
+          class="folded value {offer(paramInput(param))}"
+          title="a number goes in here: {param}"
+        />
       {/each}
     {/if}
     {#if def.hasOutput}
@@ -282,7 +332,8 @@
         type="source"
         position={Position.Right}
         id="out"
-        class={control ? "main value" : "main"}
+        class="main {control ? 'value' : ''} {offer('out')}"
+        title={control ? "a number comes out here" : "the picture comes out here"}
       />
     {/if}
   </div>
@@ -295,6 +346,11 @@
     border: 1px solid var(--violet-line);
     border-top: 2px solid var(--category);
     background: var(--box);
+  }
+
+  /* While a wire is drawn, a node with nowhere for it steps back */
+  .node.unfit {
+    opacity: 0.45;
   }
 
   .node.selected {
@@ -401,6 +457,11 @@
 
   .more:hover {
     color: var(--text);
+  }
+
+  .steps {
+    padding: 6px 10px;
+    border-top: 1px solid var(--rule);
   }
 
   .preview {
